@@ -1,0 +1,1021 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elite Lab v33 Ultra AI Max</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root { 
+            --accent: #00d2ff; 
+            --bg: #06090f; 
+            --panel: rgba(13, 17, 23, 0.98); 
+            --border: rgba(240, 246, 252, 0.1);
+            --card-glow: rgba(0, 210, 255, 0.08);
+            --success: #238636;
+            --error: #f85149;
+            --warning: #f3a536;
+            --purple: #8a2be2;
+            --ai-bg: #101827;
+        }
+        
+        body { 
+            margin: 0; 
+            font-family: 'Inter', sans-serif; 
+            background: var(--bg); 
+            color: #c9d1d9;
+            background-image: radial-gradient(circle at 50% 0%, #0d1624 0%, #06090f 70%);
+            background-attachment: fixed;
+            overflow-x: hidden;
+        }
+
+        .nav { 
+            background: rgba(6, 9, 15, 0.8); 
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            padding: 18px; 
+            display: flex; 
+            justify-content: center; 
+            gap: 20px; 
+            border-bottom: 1px solid var(--border); 
+            position: sticky; 
+            top: 0; 
+            z-index: 100; 
+        }
+        .nav div { 
+            cursor: pointer; 
+            font-weight: 700; 
+            font-size: 11px; 
+            text-transform: uppercase; 
+            color: #8b949e; 
+            letter-spacing: 1px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            padding-bottom: 6px;
+        }
+        .nav div:hover, .nav div.active { color: var(--accent); text-shadow: 0 0 12px rgba(0,210,255,0.6); }
+        
+        .nav div::after {
+            content: ''; position: absolute; bottom: 0; left: 50%; width: 0; height: 2px;
+            background: var(--accent); box-shadow: 0 0 8px var(--accent); transition: all 0.3s ease; transform: translateX(-50%);
+        }
+        .nav div.active::after, .nav div:hover::after { width: 100%; }
+        
+        .container { width: 92%; max-width: 900px; margin: 25px auto; min-height: 60vh; }
+        
+        .search-wrapper { margin-bottom: 25px; display: none; transform: translateY(-10px); opacity: 0; transition: all 0.4s ease; }
+        .search-wrapper.show { display: block; transform: translateY(0); opacity: 1; }
+        .search-bar {
+            width: 100%; padding: 14px 20px; background: rgba(22, 27, 34, 0.6);
+            border: 1px solid var(--border); border-radius: 12px; color: #fff; font-size: 14px;
+            transition: all 0.3s ease; backdrop-filter: blur(5px); box-sizing: border-box;
+        }
+        .search-bar:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 15px rgba(0, 210, 255, 0.2); }
+
+        .box { 
+            padding: 25px; border-radius: 16px; margin-bottom: 25px; position: relative; 
+            border: 1px solid var(--border); transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.3s ease;
+            box-shadow: 0 4px 25px rgba(0,0,0,0.3); will-change: transform, box-shadow;
+            animation: cardReveal 0.4s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+        }
+        .box:hover { transform: translateY(-5px) scale(1.01); box-shadow: 0 12px 35px rgba(0,0,0,0.5), 0 0 20px var(--card-glow); }
+        .style-transparent { background: rgba(255,255,255,0.02); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+        .style-plain { background: #161b22; }
+
+        .ai-layout { display: grid; grid-template-columns: 240px 1fr; gap: 15px; height: 580px; }
+        .ai-sidebar { background: rgba(22, 27, 34, 0.5); border: 1px solid var(--border); border-radius: 16px; padding: 15px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+        .chat-session-btn { background: #010409; border: 1px solid var(--border); border-radius: 8px; padding: 10px; color: #c9d1d9; font-size: 12px; text-align: left; cursor: pointer; transition: all 0.2s; display: flex; justify-content: space-between; align-items: center; }
+        .chat-session-btn:hover, .chat-session-btn.active { border-color: var(--accent); background: rgba(0, 210, 255, 0.05); color: #fff; }
+        .chat-session-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; }
+        
+        .admin-only { display: none !important; }
+        .admin-view.admin-only { display: block !important; }
+        .admin-flex.admin-only { display: flex !important; }
+
+        .chat-session-del { background: none; border: none; color: var(--error); cursor: pointer; font-weight: bold; opacity: 0.6; font-size: 10px; }
+        .chat-session-del:hover { opacity: 1; }
+
+        .ai-container { background: rgba(16, 24, 39, 0.6); border: 1px solid rgba(0, 210, 255, 0.2); border-radius: 16px; backdrop-filter: blur(10px); overflow: hidden; display: flex; flex-direction: column; height: 100%; box-shadow: 0 0 30px rgba(0, 210, 255, 0.05); }
+        .ai-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; scroll-behavior: smooth; }
+        
+        .msg { max-width: 80%; padding: 12px 16px; border-radius: 12px; font-size: 14px; line-height: 1.5; animation: msgFade 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; transform: translateY(10px); }
+        .msg.user { background: #238636; color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .msg.bot { background: #21262d; color: #fff; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .ai-input-area { padding: 15px; background: rgba(1, 4, 9, 0.6); border-top: 1px solid var(--border); display: flex; gap: 10px; }
+        .ai-input { flex: 1; background: #010409; border: 1px solid var(--border); border-radius: 8px; color: #fff; padding: 12px; font-size: 14px; }
+        .ai-input:focus { outline: none; border-color: var(--accent); }
+        
+        .act-btn { 
+            position: relative; overflow: hidden; width: 100%; padding: 14px; 
+            border-radius: 8px; border: none; background: var(--success); color: #fff; 
+            font-weight: 700; cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px; 
+            transition: background 0.2s, transform 0.1s; 
+        }
+        .act-btn:hover { background: #2ea043; }
+        .act-btn:active { transform: scale(0.98); }
+        
+        .act-btn::before {
+            content: ''; position: absolute; top: 0; left: -150%; width: 50%; height: 100%;
+            background: linear-gradient(to right, transparent, rgba(255,255,255,0.25), transparent);
+            transform: skewX(-30deg); animation: buttonShine 4s infinite linear;
+        }
+        .secondary-btn { background: #30363d; color: #c9d1d9; }
+        .secondary-btn:hover { background: #3c444d; }
+        .secondary-btn::before { display: none; }
+
+        #admin-btn { 
+            position: fixed; bottom: 25px; right: 25px; width: 54px; height: 54px; 
+            background: #fff; border-radius: 50%; display: flex; justify-content: center; 
+            align-items: center; cursor: pointer; z-index: 1001; color: #000; font-size: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #admin-btn:hover { transform: scale(1.1) rotate(45deg); }
+        .status-dot { position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; background: var(--success); border-radius: 50%; border: 2px solid #fff; display: none; }
+
+        #side-panel { 
+            display: none; position: fixed; top: 0; right: 0; width: 100%; max-width: 440px; height: 100vh; 
+            background: var(--panel); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            z-index: 1000; padding: 30px; box-shadow: -15px 0 40px rgba(0,0,0,0.7); 
+            overflow-y: auto; border-left: 1px solid var(--border); box-sizing: border-box;
+            animation: panelSlide 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        
+        .dash-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+        .dash-card { background: #010409; border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center; }
+        .dash-num { font-family: 'Orbitron'; font-size: 16px; font-weight: 900; color: var(--accent); }
+        .dash-lbl { font-size: 10px; color: #8b949e; text-transform: uppercase; margin-top: 2px; }
+
+        .sec { background: rgba(22, 27, 34, 0.6); padding: 20px; border-radius: 14px; margin-bottom: 20px; border: 1px solid var(--border); position: relative; }
+        input, textarea, select { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; background: #010409; color: #fff; box-sizing: border-box; font-family: inherit; font-size: 13px; transition: border 0.2s; }
+        input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+        
+        .counter-lbl { font-size: 11px; color: #8b949e; text-align: right; margin-top: -10px; margin-bottom: 10px; display: block; }
+        .pass-container { position: relative; }
+        .eye-btn { position: absolute; right: 12px; top: 12px; cursor: pointer; color: #8b949e; font-size: 14px; user-select: none; }
+        .btn-group { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+        
+        .del-card { position: absolute; top: 20px; right: 20px; background: rgba(218, 54, 51, 0.15); color: var(--error); border: 1px solid rgba(218, 54, 51, 0.4); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 11px; font-weight: bold; transition: all 0.2s; display: none; }
+        .del-card.admin-view { display: block; }
+
+        .item-text { white-space: pre-wrap; word-wrap: break-word; line-height: 1.6; }
+        .spinner { margin: 40px auto; width: 40px; height: 40px; border: 3px solid rgba(0,210,255,0.1); border-radius: 50%; border-top-color: var(--accent); animation: spin 1s ease-in-out infinite; }
+        
+        /* Premium Badges & Features */
+        .premium-badge { background: linear-gradient(135deg, gold, #ffaa00); color: #000; padding: 2px 6px; border-radius: 4px; font-size: 9px; font-weight: 900; letter-spacing: 0.5px; margin-left: 5px; text-transform: uppercase; display: inline-block; box-shadow: 0 0 8px rgba(255, 170, 0, 0.4); }
+        .feature-modal-bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 2000; display: flex; justify-content: center; align-items: center; }
+        .feature-modal { background: #0d1117; border: 1px solid var(--accent); padding: 30px; border-radius: 16px; text-align: center; max-width: 400px; width: 90%; box-shadow: 0 0 30px rgba(0, 210, 255, 0.2); }
+        .feature-grid-btn { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 20px; }
+        .balloon-container { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; background: rgba(255,255,255,0.01); padding: 10px; border-radius: 8px; border: 1px dashed var(--border); }
+        
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes msgFade { to { opacity: 1; transform: translateY(0); } }
+        @keyframes cardReveal { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes panelSlide { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        @keyframes buttonShine { 0% { left: -150%; } 30% { left: 150%; } 100% { left: 150%; } }
+
+        @media (max-width: 768px) {
+            .nav { gap: 12px; padding: 14px; }
+            .nav div { font-size: 10px; letter-spacing: 0.5px; }
+            .container { width: 95%; margin: 15px auto; }
+            .box { padding: 18px; margin-bottom: 15px; }
+            
+            .ai-layout { 
+                grid-template-columns: 1fr; 
+                grid-template-rows: auto 1fr; 
+                height: calc(100vh - 160px); 
+                gap: 10px; 
+            }
+            .ai-sidebar { 
+                flex-direction: row; 
+                height: 50px; 
+                padding: 5px; 
+                overflow-x: auto; 
+                overflow-y: hidden; 
+                white-space: nowrap;
+            }
+            .chat-session-btn { 
+                padding: 6px 12px; 
+                font-size: 11px; 
+                flex-shrink: 0; 
+                display: inline-flex;
+            }
+            .chat-session-btn span { max-width: 100px; }
+            .msg { max-width: 88%; font-size: 13px; padding: 10px 14px; }
+            .ai-input-area { padding: 10px; }
+            .ai-input { padding: 10px; font-size: 13px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="nav" id="nav-bar">
+        <div id="nav-ana" class="active" onclick="go('ana')">Giriş</div>
+        <div id="nav-arşiv" onclick="go('arşiv')">Arşiv</div>
+        <div id="nav-test" onclick="go('test')">Testler</div>
+        <div id="nav-ai" onclick="go('ai')">⚡ Bload AI <span class="premium-badge">V33 MAX</span></div>
+    </div>
+
+    <div class="container">
+        <div class="search-wrapper" id="search-area">
+            <input type="text" class="search-bar" id="search-input" placeholder="Yazı başlıklarında veya #etiketlerde ara..." oninput="filterCards()">
+        </div>
+        <div id="view">
+            <div class="box style-plain" style="text-align:center;">
+                <h1 id="main-title" style="font-family:'Orbitron'; color: #fff;">Elite Lab v33</h1>
+                <p id="main-desc" style="font-size:15px; color:#8b949e; line-height:1.6; max-width:600px; margin: 0 auto;">Yükleniyor...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="feature-modal-area" class="feature-modal-bg" style="display: none;">
+        <div class="feature-modal">
+            <h3 style="font-family:'Orbitron'; color:var(--accent); margin-top:0;">YENİ SOHBET YAPILANDIRMASI</h3>
+            <p style="font-size:13px; color:#8b949e;">Oluşturmak istediğiniz yapay zekâ sohbet kanalının çalışma mimarisini seçin.</p>
+            <div class="feature-grid-btn">
+                <button class="act-btn" style="background:#21262d; border:1px solid var(--border);" onclick="selectChatArchitecture('normal')">🌐 NORMAL SOHBET (Müşteri Modu)</button>
+                <button class="act-btn" style="background:linear-gradient(135deg, #1f1a3a, #3b1f50); border:1px solid var(--purple);" onclick="selectChatArchitecture('feature')">⭐ ÖZELLİK SOHBETİ (Admin Özel)</button>
+            </div>
+            <button class="act-btn secondary-btn" style="margin-top:15px; padding:10px;" onclick="closeFeatureModal()">Vazgeç</button>
+        </div>
+    </div>
+
+    <div id="sub-feature-modal-area" class="feature-modal-bg" style="display: none;">
+        <div class="feature-modal">
+            <h3 style="font-family:'Orbitron'; color:var(--purple); margin-top:0;">ÖZELLİK YAPILANDIRMASI</h3>
+            <p style="font-size:13px; color:#8b949e;">Bload AI derin bellek haritalama algoritması türünü seçiniz.</p>
+            <div class="feature-grid-btn">
+                <button class="act-btn" style="background: #112233; border: 1px solid var(--accent);" onclick="initSpecialMode('random')">🎲 RANDOM ÖZELLİĞİ (Çoklu Soru/Cevap)</button>
+                <button class="act-btn" style="background: #221a11; border: 1px solid var(--warning);" onclick="initSpecialMode('continuity')">🔄 DEVAMLILIK ÖZELLİĞİ (Bağlam Takibi)</button>
+            </div>
+            <button class="act-btn secondary-btn" style="margin-top:15px; padding:10px;" onclick="closeSubFeatureModal()">Geri Dön</button>
+        </div>
+    </div>
+
+    <div id="admin-btn" onclick="toggleSide(event)">
+        ⚙️
+        <div class="status-dot" id="god-indicator"></div>
+    </div>
+
+    <div id="side-panel" onclick="event.stopPropagation()">
+        <h3 style="color:var(--accent); font-family:'Orbitron'; letter-spacing: 1px; margin-top: 0; margin-bottom: 15px;">SİSTEM TERMİNALİ</h3>
+        
+        <div class="dash-grid">
+            <div class="dash-card"><div class="dash-num" id="dash-total">0</div><div class="dash-lbl">Toplam</div></div>
+            <div class="dash-card"><div class="dash-num" id="dash-arsiv">0</div><div class="dash-lbl">Arşiv</div></div>
+            <div class="dash-card"><div class="dash-num" id="dash-test">0</div><div class="dash-lbl">Testler</div></div>
+        </div>
+
+        <div id="lock">
+            <div class="pass-container">
+                <input type="password" id="m-key" placeholder="Master Key Gir...">
+                <span class="eye-btn" onclick="togglePasswordVisibility()">👁️</span>
+            </div>
+            <button class="act-btn" onclick="unlock()">BAĞLAN</button>
+        </div>
+        
+        <div id="core" style="display:none">
+            <div class="sec">
+                <h4 style="color:var(--accent); margin-top:0;">1. GİRİŞ SAYFASI AYARLARI</h4>
+                <input id="set-t" placeholder="Ana Başlık">
+                <textarea id="set-d" placeholder="Açıklama metni..." rows="3"></textarea>
+                <input id="set-i" placeholder="Kapak Resmi URL">
+                <button class="act-btn" style="background:var(--accent); color:#000" onclick="saveGlobal()">GİRİŞİ GÜNCELLE</button>
+            </div>
+
+            <div class="sec">
+                <h4 style="color:var(--accent); margin-top:0;">2. İÇERİK EKLE</h4>
+                <select id="set-type"><option value="arşiv">Arşiv</option><option value="test">Test</option></select>
+                <input id="set-tl" placeholder="Başlık" oninput="updateCounter('set-tl', 'tl-count', 50)">
+                <span class="counter-lbl" id="tl-count">0 / 50 karakter</span>
+                <textarea id="set-in" placeholder="İçerik..." rows="4" oninput="updateCounter('set-in', 'in-count', 1000)"></textarea>
+                <span class="counter-lbl" id="in-count">0 / 1000 karakter</span>
+                <input id="set-tg" placeholder="Etiketler (virgülle ayır)">
+                
+                <label style="font-size:11px; color:#8b949e; display:block; margin-bottom:5px;">Stil Seçimi:</label>
+                <select id="set-st" onchange="checkColor(this.value)">
+                    <option value="style-plain">Sade</option>
+                    <option value="style-transparent">Saydam</option>
+                    <option value="style-colored">Renkli (Özel Renk)</option>
+                </select>
+                <div id="color-box" style="display:none">
+                    <input type="color" id="set-clr" value="#00d2ff" style="height:40px; padding:2px">
+                </div>
+                <div class="btn-group">
+                    <button class="act-btn" onclick="addItem()">YAYINLA</button>
+                    <button class="act-btn secondary-btn" onclick="resetForm()">TEMİZLE</button>
+                </div>
+            </div>
+
+            <div class="sec" style="border-color: var(--accent); box-shadow: 0 0 10px rgba(0, 210, 255, 0.15);">
+                <h4 style="color:var(--accent); margin-top:0;">🤖 AI MAKALE BELLEĞİ (BÜYÜK VERİ)</h4>
+                <input id="ai-art-title" placeholder="Makale / Bilgi Başlığı">
+                <textarea id="ai-art-body" placeholder="Yapay zekanın hafızasına eklenecek uzun makale elleri veya döküman metni..." rows="5"></textarea>
+                <button class="act-btn" style="background:var(--accent); color:#000;" onclick="addAIMarticle()">MAKALE HAFIZASINA EKLE</button>
+                <div id="ai-articles-list" style="max-height:150px; overflow-y:auto; background:#010409; padding:8px; border-radius:6px; margin-top:10px;"></div>
+            </div>
+
+            <div class="sec" style="border-color: var(--accent)">
+                <h4 style="color:var(--accent); margin-top:0;">4. BLOAD AI AYARLARI VE EĞİTİMİ</h4>
+                <input id="ai-mem-name" placeholder="Bellek Adı">
+                <input id="ai-que" placeholder="Soru">
+                <textarea id="ai-ans" placeholder="Cevap..." rows="2"></textarea>
+                <button class="act-btn" style="background:var(--accent); color:#000;" onclick="addAIKnowledge()">EĞİTİM KURALI EKLE</button>
+                <div id="ai-memory-list" style="max-height:150px; overflow-y:auto; background:#010409; padding:8px; border-radius:6px; margin-top:10px;"></div>
+            </div>
+
+            <div class="sec" style="border-color: var(--warning)">
+                <h4 style="color:var(--warning); margin-top:0;">5. AD HİTAP AYARLARI</h4>
+                <label style="font-size:11px; color:#8b949e;">İsim öğrenildiğinde verilecek ilk tepki:</label>
+                <input id="name-response" placeholder="Memnun oldum [isim], seni kaydettim!">
+                <label style="font-size:11px; color:#8b949e;">Sonraki her mesajın sonuna eklenecek hitap biçimi:</label>
+                <input id="name-suffix" placeholder=", [isim]">
+                <button class="act-btn" style="background:var(--warning); color:#000;" onclick="saveNameSettings()">HİTAP AYARLARINI KAYDET</button>
+            </div>
+
+            <div class="sec">
+                <h4 style="color:var(--accent); margin-top:0;">3. ÖGE SİL</h4>
+                <div id="manage-list"></div>
+            </div>
+            <button class="act-btn" style="background:var(--error)" onclick="toggleSide(event)">KAPAT</button>
+        </div>
+    </div>
+
+    <script>
+        // --- REALTIME FIREBASE & GEMINI BAĞLANTISI ---
+        const GEMINI_API_KEY = "AIzaSyCgKvRwrl0mifB77hycnA5Ue_-AAIpfAo0"; 
+        const config = { databaseURL: "https://bilim-a833b-default-rtdb.firebaseio.com" };
+        
+        // Klasik Başlatma Metodu (Sayfa Yüklenmeme Hatasını Çözer)
+        firebase.initializeApp(config);
+        const db = firebase.database();
+
+        let isGod = false;
+        window.activeTab = 'ana';
+        window.activeChatId = null;
+        window.data = {}; 
+        
+        window.aiContextMemory = {
+            lastSubject: null, 
+            lastKeywords: []
+        };
+
+        function cleanHTML(text) {
+            if (!text) return '';
+            return text.toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        window.togglePasswordVisibility = () => {
+            const keyInput = document.getElementById('m-key');
+            keyInput.type = keyInput.type === 'password' ? 'text' : 'password';
+        };
+
+        window.updateCounter = (inputId, counterId, max) => {
+            const len = document.getElementById(inputId).value.length;
+            document.getElementById(counterId).textContent = `${len} / ${max} karakter`;
+        };
+
+        window.resetForm = () => {
+            document.getElementById('set-tl').value = '';
+            document.getElementById('set-in').value = '';
+            document.getElementById('set-tg').value = '';
+        };
+
+        function startFirebaseSync() {
+            db.ref('musa_elite').on('value', (snap) => {
+                window.data = snap.val() || {};
+                calculateStats(window.data.items || {});
+                
+                if(!window.activeChatId && window.data.chat_sessions) {
+                    window.activeChatId = Object.keys(window.data.chat_sessions)[0];
+                }
+
+                if(isGod) {
+                    renderManageList();
+                    renderAIMemoryList();
+                    renderArticlesList();
+                    document.getElementById('set-t').value = window.data.theme?.t || '';
+                    document.getElementById('set-d').value = window.data.theme?.d || '';
+                    document.getElementById('set-i').value = window.data.theme?.i || '';
+                    document.getElementById('name-response').value = window.data.name_settings?.response || 'Memnun oldum [isim]!';
+                    document.getElementById('name-suffix').value = window.data.name_settings?.suffix || ', [isim]';
+                }
+                
+                updateCurrentViewOnly();
+            });
+        }
+
+        function updateCurrentViewOnly() {
+            if (window.activeTab === 'ana') {
+                const t = window.data.theme || {t: "Elite Lab v33 Max", d: "Sistem yükleme tamamlandı."};
+                const container = document.getElementById('view');
+                container.innerHTML = `<div class="box style-plain" style="text-align:center;">
+                    ${t.i ? `<img src="${t.i}" loading="lazy" style="width:100%; border-radius:12px; margin-bottom:25px; max-height:350px; object-fit:cover;">` : ''}
+                    <h1 style="font-family:'Orbitron'; color: #fff;">${cleanHTML(t.t)}</h1>
+                    <p style="font-size:15px; color:#8b949e; line-height:1.6; max-width:600px; margin: 0 auto;">${cleanHTML(t.d)}</p>
+                </div>`;
+            } else if (window.activeTab === 'ai') {
+                renderChatInterface();
+            } else {
+                go(window.activeTab);
+            }
+        }
+
+        window.unlock = (bypassCheck = false) => {
+            const inputKey = document.getElementById('m-key').value;
+            if(inputKey === "ASD.FOpatron123" || bypassCheck) {
+                isGod = true;
+                localStorage.setItem('elite_session', 'ASD.FOpatron123');
+                document.getElementById('lock').style.display = 'none';
+                document.getElementById('core').style.display = 'block';
+                document.getElementById('god-indicator').style.display = 'block';
+                
+                document.querySelectorAll('.admin-only').forEach(el => el.classList.add('admin-view', 'admin-flex'));
+
+                renderManageList();
+                renderAIMemoryList();
+                renderArticlesList();
+                updateCurrentViewOnly();
+            } else { alert("Hatalı Key!"); }
+        };
+
+        if(localStorage.getItem('elite_session') === "ASD.FOpatron123") {
+            window.unlock(true);
+        }
+        startFirebaseSync();
+
+        window.toggleSide = (e) => {
+            if (e) e.stopPropagation();
+            const s = document.getElementById('side-panel');
+            s.style.display = s.style.display === 'block' ? 'none' : 'block';
+        };
+
+        document.addEventListener('click', () => { document.getElementById('side-panel').style.display = 'none'; });
+        document.addEventListener('keydown', (e) => { if(e.key === 'Escape') document.getElementById('side-panel').style.display = 'none'; });
+
+        window.checkColor = (val) => {
+            document.getElementById('color-box').style.display = val === 'style-colored' ? 'block' : 'none';
+        };
+
+        window.saveGlobal = () => {
+            if(!isGod) return;
+            db.ref('musa_elite/theme').update({ 
+                t: document.getElementById('set-t').value, 
+                d: document.getElementById('set-d').value, 
+                i: document.getElementById('set-i').value 
+            }).then(() => alert("Giriş ekranı güncellendi!"));
+        };
+
+        window.saveNameSettings = () => {
+            if(!isGod) return;
+            db.ref('musa_elite/name_settings').update({
+                response: document.getElementById('name-response').value.trim(),
+                suffix: document.getElementById('name-suffix').value
+            }).then(() => alert("Hitap özellikleri kaydedildi!"));
+        };
+
+        window.addItem = () => {
+            if(!isGod) { alert("Yetkiniz yok!"); return; }
+            const title = document.getElementById('set-tl').value.trim();
+            const content = document.getElementById('set-in').value.trim();
+            if(!title || !content) return;
+
+            db.ref(`musa_elite/items`).push({
+                type: document.getElementById('set-type').value,
+                tl: title,
+                in: content,
+                tg: document.getElementById('set-tg').value.split(','),
+                st: document.getElementById('set-st').value,
+                clr: document.getElementById('set-clr').value
+            }).then(() => { resetForm(); });
+        };
+
+        window.kill = (id) => {
+            if(!isGod) { alert("Bu işlem için Admin girişi yapmalısınız!"); return; }
+            confirm('Bu öge kalıcı olarak silinsin mi?') && db.ref(`musa_elite/items/${id}`).remove();
+        };
+
+        window.addAIKnowledge = () => {
+            if(!isGod) return;
+            const memoryName = document.getElementById('ai-mem-name').value.trim() || "Genel";
+            const question = document.getElementById('ai-que').value.trim().toLowerCase();
+            const answer = document.getElementById('ai-ans').value.trim();
+            if(!question || !answer) return;
+
+            db.ref(`musa_elite/ai_brain`).push({ memory: memoryName, q: question, a: answer }).then(() => {
+                document.getElementById('ai-que').value = '';
+                document.getElementById('ai-ans').value = '';
+            });
+        };
+
+        window.killMemory = (id) => { if(isGod) db.ref(`musa_elite/ai_brain/${id}`).remove(); };
+
+        window.addAIMarticle = () => {
+            if(!isGod) return;
+            const title = document.getElementById('ai-art-title').value.trim();
+            const body = document.getElementById('ai-art-body').value.trim();
+            if(!title || !body) return;
+
+            db.ref(`musa_elite/ai_articles`).push({ title: title, body: body }).then(() => {
+                document.getElementById('ai-art-title').value = '';
+                document.getElementById('ai-art-body').value = '';
+                alert("Makale başarıyla akıllı hafızaya eklendi!");
+            });
+        };
+
+        window.killArticle = (id) => { if(isGod) confirm('Bu makale silinsin mi?') && db.ref(`musa_elite/ai_articles/${id}`).remove(); };
+
+        function renderAIMemoryList() {
+            if(!isGod) return;
+            const listDiv = document.getElementById('ai-memory-list');
+            if(!listDiv) return;
+            const brain = window.data.ai_brain || {};
+            let html = '';
+            for(let id in brain) {
+                html += `<div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; margin-bottom:5px; padding:4px; background:rgba(255,255,255,0.02);">
+                    <span>Q: ${cleanHTML(brain[id].q)}</span>
+                    <button onclick="killMemory('${id}')" style="background:none; border:none; color:var(--error); cursor:pointer;">X</button>
+                </div>`;
+            }
+            listDiv.innerHTML = html;
+        }
+
+        function renderArticlesList() {
+            if(!isGod) return;
+            const listDiv = document.getElementById('ai-articles-list');
+            if(!listDiv) return;
+            const articles = window.data.ai_articles || {};
+            let html = '';
+            for(let id in articles) {
+                html += `<div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; margin-bottom:5px; padding:4px; background:rgba(255,255,255,0.02);">
+                    <span>📄 ${cleanHTML(articles[id].title)}</span>
+                    <button onclick="killArticle('${id}')" style="background:none; border:none; color:var(--error); cursor:pointer;">X</button>
+                </div>`;
+            }
+            listDiv.innerHTML = html;
+        }
+
+        window.createNewChat = () => {
+            if(isGod) {
+                document.getElementById('feature-modal-area').style.display = 'flex';
+            } else {
+                selectChatArchitecture('normal');
+            }
+        };
+
+        window.closeFeatureModal = () => { document.getElementById('feature-modal-area').style.display = 'none'; };
+        window.closeSubFeatureModal = () => { document.getElementById('sub-feature-modal-area').style.display = 'none'; };
+
+        window.selectChatArchitecture = (archType) => {
+            closeFeatureModal();
+            if(archType === 'normal') {
+                const chatName = prompt("Sohbet odası adı (Normal):", "Genel Sohbet");
+                if(!chatName) return;
+                executeChatCreation(chatName, 'normal');
+            } else if(archType === 'feature') {
+                document.getElementById('sub-feature-modal-area').style.display = 'flex';
+            }
+        };
+
+        window.initSpecialMode = (specialType) => {
+            closeSubFeatureModal();
+            if(specialType === 'random') {
+                executeChatCreation("🎲 Random Özellik Odası", "random");
+            } else if(specialType === 'continuity') {
+                executeChatCreation("🔄 Devamlılık Özellik Odası", "continuity");
+            }
+        };
+
+        function executeChatCreation(name, mode) {
+            const newChatRef = db.ref(`musa_elite/chat_sessions`).push();
+            newChatRef.set({ 
+                name: name, 
+                createdAt: Date.now(), 
+                userName: "", 
+                chatMode: mode 
+            }).then(() => {
+                window.activeChatId = newChatRef.key;
+                let welcomeText = 'Sistem aktif. Normal mod devrede.';
+                if(mode === 'random') welcomeText = '🎲 Random Mod Aktif! Soru ve cevap varyasyon balonlarını doldurup Hyper AI Belleğine işleyin.';
+                if(mode === 'continuity') welcomeText = '🔄 Devamlılık Modu Aktif! Tek soru/cevap girin ve sağ üstteki "Devamlaştır" butonuyla bağlamı koparmadan zinciri uzatın.';
+                
+                db.ref(`musa_elite/chat_sessions/${window.activeChatId}/messages`).push({ sender: 'bot', text: welcomeText });
+            });
+        }
+
+        window.addMoreRandomBalloon = (type) => {
+            const container = document.getElementById(`random-${type}-container`);
+            if(!container) return;
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = `${type === 'que' ? 'Alternatif Soru' : 'Alternatif Cevap'} varyasyonu yazın...`;
+            input.className = 'ai-input';
+            input.style.marginBottom = '6px';
+            input.onkeydown = (e) => { if(e.key === 'Enter') { e.preventDefault(); window.addMoreRandomBalloon(type); input.blur(); } };
+            container.appendChild(input);
+            input.focus();
+        };
+
+        window.processHyperBrain = () => {
+            if(!isGod) return;
+            const qInputs = document.querySelectorAll('#random-que-container input');
+            const aInputs = document.querySelectorAll('#random-ans-container input');
+            
+            let questions = [];
+            let answers = [];
+
+            qInputs.forEach(i => { if(i.value.trim()) questions.push(i.value.trim().toLowerCase()); });
+            aInputs.forEach(i => { if(i.value.trim()) answers.push(i.value.trim()); });
+
+            if(questions.length === 0 || answers.length === 0) {
+                alert("Lütfen en az bir soru ve bir cevap balonu doldurun!");
+                return;
+            }
+
+            questions.forEach(q => {
+                answers.forEach(a => {
+                    db.ref(`musa_elite/ai_brain`).push({ memory: "Random Pro", q: q, a: a });
+                });
+            });
+
+            alert("🔮 Mükemmel! Tüm varyasyonlar mor HİPER AI BELLEĞİNE başarıyla işlendi.");
+            qInputs.forEach((i, idx) => { if(idx === 0) i.value = ''; else i.remove(); });
+            aInputs.forEach((i, idx) => { if(idx === 0) i.value = ''; else i.remove(); });
+        };
+
+        window.extendContinuityChain = () => {
+            const q = document.getElementById('cont-que')?.value.trim();
+            const a = document.getElementById('cont-ans')?.value.trim();
+            if(!q || !a) { alert("Lütfen mevcut zincir balonunu doldurun!"); return; }
+
+            db.ref(`musa_elite/ai_brain`).push({ memory: "Continuity Chain", q: q.toLowerCase(), a: a });
+            
+            const advancedFollowUpQ = `hala ${q.toLowerCase()} hakkında`;
+            db.ref(`musa_elite/ai_brain`).push({ memory: "Continuity FollowUp", q: advancedFollowUpQ, a: `Tabii ki, ${q} konusu üzerine odaklanmaya devam ediyorum. İşte ek detaylar: ${a}` });
+            
+            db.ref(`musa_elite/ai_brain`).push({ memory: "Continuity Shortcut", q: "bir daha", a: `Anladım, ${q} hakkında bilgi vermeye devam ediyorum: ${a}` });
+            db.ref(`musa_elite/ai_brain`).push({ memory: "Continuity Shortcut 2", q: "hala", a: `Evet, hâlâ ${q} konusundan bahsediyoruz. Şunları da ekleyebilirim: ${a}` });
+
+            alert("💛 Zincir devamlaştırıldı! AI artık 'bir daha' veya 'hala' dediğinizde konuyu kaybetmeyecek.");
+            document.getElementById('cont-que').value = `Hala ${q}`;
+            document.getElementById('cont-ans').value = '';
+            document.getElementById('cont-ans').focus();
+        };
+
+        window.selectChat = (id) => { window.activeChatId = id; renderChatInterface(); };
+        window.deleteChat = (id, event) => {
+            if(!isGod) return;
+            if(event) event.stopPropagation();
+            db.ref(`musa_elite/chat_sessions/${id}`).remove();
+        };
+
+        function extractName(text) {
+            const normalized = text.toLowerCase()
+                .replace(/ı/g, 'i').replace(/ım/g, 'im')
+                .replace(/banim/g, 'benim').replace(/banum/g, 'benim')
+                .replace(/ben/g, 'benim').replace(/beni/g, 'benim');
+
+            const patterns = [
+                /(?:benim\s+)?ad[iı]m\s+([a-zçğıöşü]+)/i,
+                /(?:benim\s+)?[iı]sm[iı]m\s+([a-zçğıöşü]+)/i,
+                /^ben\s+([a-zçğıöşü]+)(?:\s+yim|\s+um|\s+im)?$/i
+            ];
+
+            for (let pattern of patterns) {
+                const match = text.match(pattern);
+                if (match && match[1]) {
+                    return match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase();
+                }
+            }
+            return null;
+        }
+
+        async function fetchGeminiAIResponse(query) {
+            if (!GEMINI_API_KEY) return "Hata: API anahtarı tanımlı değil.";
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: query }] }]
+                    })
+                });
+                const json = await response.json();
+                if (json.candidates && json.candidates[0].content.parts[0].text) {
+                    return json.candidates[0].content.parts[0].text;
+                }
+                return null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function findBestMatchingArticle(query) {
+            const articles = window.data.ai_articles || {};
+            const queryWords = query.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+            if (queryWords.length === 0) return null;
+
+            let bestArticle = null;
+            let highestScore = 0;
+
+            for (let id in articles) {
+                const title = articles[id].title.toLowerCase();
+                const body = articles[id].body.toLowerCase();
+                let score = 0;
+
+                queryWords.forEach(word => {
+                    if (title.includes(word)) score += 15; 
+                    if (body.includes(word)) score += 2;
+                });
+
+                if (score > highestScore && score >= 5) { 
+                    highestScore = score;
+                    bestArticle = articles[id];
+                }
+            }
+            return bestArticle;
+        }
+
+        function smartSummarize(text, query) {
+            if (!text) return "";
+            const sentences = text.split(/(?<=[.!?])\s+/);
+            if (sentences.length <= 2) return text; 
+
+            const queryWords = query.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+            const scoredSentences = [];
+
+            sentences.forEach((sentence, index) => {
+                let score = 0;
+                const lowerSentence = sentence.toLowerCase();
+                if (index === 0) score += 5; 
+                queryWords.forEach(word => {
+                    if (lowerSentence.includes(word)) score += 10; 
+                });
+                scoredSentences.push({ text: sentence, score: score, index: index });
+            });
+
+            scoredSentences.sort((a, b) => b.score - a.score);
+            const selectedCount = Math.min(3, scoredSentences.length);
+            const topSentences = scoredSentences.slice(0, selectedCount);
+            topSentences.sort((a, b) => a.index - b.index);
+
+            let summary = topSentences.map(s => s.text).join(" ");
+            if (summary.length > 300) {
+                summary = summary.substring(0, 297) + "...";
+            }
+            return summary;
+        }
+
+        window.askAI = async () => {
+            if(!window.activeChatId) {
+                executeChatCreation("Genel Sohbet", "normal");
+            }
+            const inputEl = document.getElementById('ai-user-input');
+            const userMsg = inputEl.value.trim();
+            if(!userMsg) return;
+            inputEl.value = '';
+
+            db.ref(`musa_elite/chat_sessions/${window.activeChatId}/messages`).push({ sender: 'user', text: userMsg });
+
+            const currentChat = window.data.chat_sessions?.[window.activeChatId] || {};
+            let savedName = currentChat.userName || "";
+            let finalResponse = "";
+            let isProcessed = false;
+
+            const detectedName = extractName(userMsg);
+            if(detectedName) {
+                savedName = detectedName;
+                db.ref(`musa_elite/chat_sessions/${window.activeChatId}`).update({ userName: savedName });
+                const customWelcome = window.data.name_settings?.response || "Memnud oldum [isim]!";
+                finalResponse = customWelcome.replace(/\[isim\]/g, savedName);
+                isProcessed = true;
+            }
+
+            if(!isProcessed) {
+                const cleanMsg = userMsg.toLowerCase();
+                if ((cleanMsg.includes("bir daha") || cleanMsg.includes("hala") || cleanMsg.includes("yine")) && window.aiContextMemory.lastSubject) {
+                    const brain = window.data.ai_brain || {};
+                    let matchFound = false;
+                    
+                    for(let id in brain) {
+                        if(brain[id].q.includes("hala") && brain[id].q.includes(window.aiContextMemory.lastSubject)) {
+                            finalResponse = brain[id].a;
+                            matchFound = true;
+                            isProcessed = true;
+                            break;
+                        }
+                    }
+                    
+                    if(!matchFound) {
+                        const matchedArticle = findBestMatchingArticle(window.aiContextMemory.lastSubject);
+                        if(matchedArticle) {
+                            finalResponse = `🔄 [Bağlam Korundu - Konu: ${window.aiContextMemory.lastSubject.toUpperCase()}] İşte devam bilgileri:\n\n${smartSummarize(matchedArticle.body, window.aiContextMemory.lastSubject)}`;
+                            isProcessed = true;
+                        }
+                    }
+                }
+            }
+
+            if(!isProcessed) {
+                const brain = window.data.ai_brain || {};
+                for(let id in brain) {
+                    if(userMsg.toLowerCase().includes(brain[id].q)) { 
+                        finalResponse = brain[id].a; 
+                        isProcessed = true;
+                        window.aiContextMemory.lastSubject = brain[id].q;
+                        break; 
+                    }
+                }
+            }
+
+            if(!isProcessed) {
+                const matchedArticle = findBestMatchingArticle(userMsg);
+                if (matchedArticle) {
+                    const dynamicSummary = smartSummarize(matchedArticle.body, userMsg);
+                    finalResponse = `🧠 ${dynamicSummary}`;
+                    isProcessed = true;
+                    window.aiContextMemory.lastSubject = userMsg.toLowerCase();
+                }
+            }
+
+            if(!isProcessed) {
+                db.ref(`musa_elite/chat_sessions/${window.activeChatId}/messages`).push({ sender: 'bot', text: '⚡ Hafızada bulunamadı, Bload AI (Gemini v33) modeline bağlanılıyor...' });
+                const aiInfo = await fetchGeminiAIResponse(userMsg);
+                if(aiInfo) {
+                    finalResponse = `🤖 Bload AI: ${aiInfo}`;
+                    window.aiContextMemory.lastSubject = userMsg.toLowerCase();
+                } else {
+                    finalResponse = "Bu konuyu internette veya makale belleğimde bulamadım, lütfen panelden yeni bir makale veya kural ekleyin.";
+                }
+            }
+
+            if(savedName && !detectedName) {
+                const suffixPattern = window.data.name_settings?.suffix || ", [isim]";
+                finalResponse += suffixPattern.replace(/\[isim\]/g, savedName);
+            }
+
+            setTimeout(() => { db.ref(`musa_elite/chat_sessions/${window.activeChatId}/messages`).push({ sender: 'bot', text: finalResponse }); }, 400);
+        };
+
+        function renderChatInterface() {
+            const container = document.getElementById('view');
+            const sessions = window.data.chat_sessions || {};
+            
+            let sidebarHtml = `<button class="act-btn" style="font-size:11px; background:var(--accent); color:#000;" onclick="createNewChat()">+ YENİ SOHBET</button>`;
+            for(let id in sessions) {
+                let badge = "";
+                if(sessions[id].chatMode === 'random') badge = " <small style='color:var(--purple)'>[Rnd]</small>";
+                if(sessions[id].chatMode === 'continuity') badge = " <small style='color:var(--warning)'>[Con]</small>";
+                
+                sidebarHtml += `<div class="chat-session-btn ${window.activeChatId===id?'active':''}" onclick="selectChat('${id}')">
+                    <span>💬 ${cleanHTML(sessions[id].name)}${badge}</span>
+                    <button class="chat-session-del admin-only ${isGod?'admin-view':''}" onclick="deleteChat('${id}', event)">✕</button>
+                </div>`;
+            }
+            
+            const currentSession = sessions[window.activeChatId] || {};
+            const mode = currentSession.chatMode || 'normal';
+
+            if(mode === 'random' && isGod) {
+                container.innerHTML = `<div class="ai-layout">
+                    <div class="ai-sidebar">${sidebarHtml}</div>
+                    <div class="ai-container" style="border-color:var(--purple); padding:20px; overflow-y:auto; display:block;">
+                        <h3 style="font-family:'Orbitron'; color:var(--purple); margin-top:0;">🎲 RANDOM ÖZELLİK PANELİ</h3>
+                        <p style="font-size:12px; color:#8b949e;">Her bir balona giriş yapıp Enter tuşuna basarak sınırsız varyasyon ekleyebilirsiniz. Sistem bunları çaprazlayarak Hyper hafızaya yazar.</p>
+                        
+                        <h4 style="color:#fff; font-size:13px; margin-bottom:5px;">Soru Balonları:</h4>
+                        <div id="random-que-container" class="balloon-container">
+                            <input type="text" placeholder="Soru varyasyonu yazın ve Enter'a basın..." class="ai-input" onkeydown="if(event.key==='Enter') { event.preventDefault(); addMoreRandomBalloon('que'); this.blur(); }">
+                        </div>
+                        
+                        <h4 style="color:#fff; font-size:13px; margin-bottom:5px;">Cevap Balonları:</h4>
+                        <div id="random-ans-container" class="balloon-container">
+                            <input type="text" placeholder="Cevap varyasyonu yazın ve Enter'a basın..." class="ai-input" onkeydown="if(event.key==='Enter') { event.preventDefault(); addMoreRandomBalloon('ans'); this.blur(); }">
+                        </div>
+                        
+                        <button class="act-btn" style="background:var(--purple); margin-top:15px; box-shadow: 0 0 15px rgba(138,43,226,0.4);" onclick="processHyperBrain()">🔮 HİPER AI BELLEĞİNE İŞLE</button>
+                    </div>
+                </div>`;
+                return;
+            }
+
+            if(mode === 'continuity' && isGod) {
+                container.innerHTML = `<div class="ai-layout">
+                    <div class="ai-sidebar">${sidebarHtml}</div>
+                    <div class="ai-container" style="border-color:var(--warning); padding:20px; overflow-y:auto; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div>
+                            <div style="display:flex; justify-content:between; align-items:center; margin-bottom:15px;">
+                                <h3 style="font-family:'Orbitron'; color:var(--warning); margin:0;">🔄 DEVAMLILIK ÖZELLİK PANELİ</h3>
+                                <button class="act-btn" style="background:var(--warning); color:#000; font-size:11px; width:140px; padding:6px 10px;" onclick="extendContinuityChain()">💛 DEVAMLAŞTIR</button>
+                            </div>
+                            <p style="font-size:12px; color:#8b949e;">Buraya girdiğiniz tekil soru ve cevap zinciri sağ üstteki butonla birbirine bağlanır. Yapay zekâ ardışık komutları unutmama yeteneği kazanır.</p>
+                            
+                            <input type="text" id="cont-que" placeholder="Soru (Örn: Tıpla alakalı bilgiler ver)" class="ai-input" style="margin-top:15px;">
+                            <textarea id="cont-ans" placeholder="Cevap detayları..." class="ai-input" rows="6" style="height:150px; resize:none;"></textarea>
+                        </div>
+                        <div style="font-size:11px; color:var(--warning); background:rgba(243,165,54,0.05); padding:10px; border-radius:6px; border:1px solid rgba(243,165,54,0.2);">
+                            ⭐ <strong>Premium Entegrasyon:</strong> Bu alana 'Tıp' bilgisi eklediğinizde, kullanıcı normal chat ekranında 'bir daha' veya 'hala' dese dahi sistem akış bağlamını kaybetmeden tıp anlatmaya devam eder.
+                        </div>
+                    </div>
+                </div>`;
+                return;
+            }
+
+            let messagesHtml = '';
+            if(window.activeChatId && sessions[window.activeChatId]) {
+                const msgs = sessions[window.activeChatId].messages || {};
+                for(let mId in msgs) { messagesHtml += `<div class="msg ${msgs[mId].sender}">${cleanHTML(msgs[mId].text)}</div>`; }
+            }
+            container.innerHTML = `<div class="ai-layout"><div class="ai-sidebar">${sidebarHtml}</div><div class="ai-container"><div class="ai-messages" id="ai-msg-box">${messagesHtml}</div><div class="ai-input-area"><input type="text" class="ai-input" id="ai-user-input" placeholder="Bload AI'a bir soru sor..." onkeydown="if(event.key==='Enter') askAI()"><button class="act-btn" style="width:100px;" onclick="askAI()">GÖNDER</button></div></div></div>`;
+            const box = document.getElementById('ai-msg-box'); if(box) box.scrollTop = box.scrollHeight;
+        }
+
+        function calculateStats(items) {
+            let total = 0, arsiv = 0, test = 0;
+            for(let id in items) {
+                total++;
+                if(items[id].type === 'arşiv') arsiv++;
+                if(items[id].type === 'test') test++;
+            }
+            document.getElementById('dash-total').textContent = total;
+            document.getElementById('dash-arsiv').textContent = arsiv;
+            document.getElementById('dash-test').textContent = test;
+        }
+
+        function renderManageList() {
+            if(!isGod) return;
+            const listDiv = document.getElementById('manage-list');
+            const items = window.data.items || {};
+            let html = '';
+            for(let id in items) {
+                html += `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding:6px; background:#010409; font-size:12px;">
+                    <span>${cleanHTML(items[id].tl)}</span>
+                    <button onclick="kill('${id}')" style="background:var(--error); color:white; border:none; padding:2px 6px; cursor:pointer;">SİL</button>
+                </div>`;
+            }
+            listDiv.innerHTML = html;
+        }
+
+        window.filterCards = () => {
+            const query = document.getElementById('search-input').value.toLowerCase();
+            document.querySelectorAll('.content-card').forEach(card => {
+                card.style.display = card.textContent.toLowerCase().includes(query) ? 'block' : 'none';
+            });
+        };
+
+        window.go = (tab) => {
+            window.activeTab = tab;
+            document.querySelectorAll('.nav div').forEach(el => el.classList.remove('active'));
+            const activeNav = document.getElementById(`nav-${tab}`); if(activeNav) activeNav.classList.add('active');
+
+            const v = document.getElementById('view');
+            const searchArea = document.getElementById('search-area');
+            const d = window.data || {};
+
+            if(tab === 'ana') {
+                searchArea.classList.remove('show');
+                const t = d.theme || {t: "Elite Lab v33 Max", d: "Sistem aktif."};
+                v.innerHTML = `<div class="box style-plain" style="text-align:center;">
+                    ${t.i ? `<img src="${t.i}" loading="lazy" style="width:100%; border-radius:12px; margin-bottom:25px; max-height:350px; object-fit:cover;">` : ''}
+                    <h1 style="font-family:'Orbitron'; color: #fff;">${cleanHTML(t.t)}</h1>
+                    <p style="font-size:15px; color:#8b949e; line-height:1.6; max-width:600px; margin: 0 auto;">${cleanHTML(t.d)}</p>
+                </div>`;
+            } else if(tab === 'ai') {
+                searchArea.classList.remove('show');
+                renderChatInterface();
+            } else {
+                searchArea.classList.add('show');
+                if (Object.keys(d).length === 0) {
+                    v.innerHTML = `<div class="spinner"></div>`;
+                    return;
+                }
+                
+                let h = '';
+                const items = d.items || {};
+                for(let id in items) {
+                    if(items[id].type === tab) {
+                        const it = items[id];
+                        const isColored = it.st === 'style-colored';
+                        const bgStyle = isColored ? `background: ${it.clr || '#00d2ff'}; color: #06090f; border:none;` : '';
+                        const tagBg = isColored ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.06)';
+                        const tagColor = isColored ? '#06090f' : 'var(--accent)';
+                        const tags = it.tg ? it.tg.map(t => t.trim() ? `<span style="background:${tagBg}; color:${tagColor}; padding:4px 10px; border-radius:6px; font-size:11px; margin-right:6px; display:inline-block; margin-bottom:5px;">#${cleanHTML(t.trim())}</span>` : '').join('') : '';
+                        
+                        h += `<div class="box ${it.st} content-card" style="${bgStyle}">
+                            <button class="del-card ${isGod ? 'admin-view' : ''}" onclick="kill('${id}')">SİL</button>
+                            <div style="margin-bottom:12px">${tags}</div>
+                            <h3 style="margin:5px 0 12px 0; font-family:'Orbitron'; font-weight:700;">${cleanHTML(it.tl)}</h3>
+                            <p class="item-text" style="font-size:14px; opacity:0.95">${cleanHTML(it.in)}</p>
+                        </div>`;
+                    }
+                }
+                v.innerHTML = h || `<p style="text-align:center; color:#8b949e; margin-top:40px;">Henüz içerik bulunmuyor.</p>`;
+                filterCards();
+            }
+        };
+    </script>
+</body>
+</html>
